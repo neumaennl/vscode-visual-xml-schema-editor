@@ -54,8 +54,8 @@ export type ContentContainer = ComplexTypeObject | ContentDerivation;
 /** Where the particles of a complex type with complex content live; simple content has no particles. */
 export type ParticleContainer = ComplexTypeObject | extensionType | complexRestrictionType;
 
-/** A node that may have complex or simple content, as far as these functions read it. */
-interface ContentDerivations {
+/** A node that can hold complex or simple content, such as a complex type; only these two fields are read. */
+export interface ContentHolder {
   complexContent?: complexContentType;
   simpleContent?: simpleContentType;
 }
@@ -67,7 +67,7 @@ interface ContentDerivations {
  * @param node - A complex type or another node that can hold content
  * @returns The extension or restriction, or `undefined` if the node has no complex or simple content
  */
-export function getContentDerivation(node: ContentDerivations): ContentDerivation | undefined {
+export function getContentDerivation(node: ContentHolder): ContentDerivation | undefined {
   return (
     node.complexContent?.extension ??
     node.complexContent?.restriction ??
@@ -203,6 +203,6 @@ export interface AttributeContainer {
  * @returns The extension or restriction of the content, or the node itself
  */
 export function getAttributeContainer(node: unknown): AttributeContainer {
-  const holder = node as ContentDerivations & AttributeContainer;
+  const holder = node as ContentHolder & AttributeContainer;
   return getContentDerivation(holder) ?? holder;
 }

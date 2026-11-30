@@ -12,7 +12,7 @@ import { localNameIfInTargetNamespace, splitQName, isValidXmlName } from "../../
 import { type TypeKind } from "../../shared/idStrategy.js";
 import type { NamedChild, NamedComponent } from "../../shared/schemaObjects.js";
 import { findIdentifiedChild } from "../commandUtils.js";
-import type { ValidationFailure, ValidationResult, ValidationResultWith } from "../../shared/validation.js";
+import type { ValidationResult, ValidationResultWith } from "../../shared/validation.js";
 
 /**
  * Validates the compositor of a command: it must be `sequence`, `choice` or `all`.
@@ -233,13 +233,15 @@ export function validateUniqueTopLevelName(
 }
 
 /** An element or attribute that {@link locateChild} found, and the type of its parent. */
-export interface LocatedChild {
-  valid: true;
+export interface FoundChild {
   /** The element or attribute. */
   child: NamedChild;
   /** The type of the parent, such as `"sequence"`. */
   parentType: string;
 }
+
+/** The result of {@link locateChild}: the element or attribute and the type of its parent, or the validation failure. */
+export type LocatedChild = ValidationResultWith<FoundChild>;
 
 /**
  * Says which child of an ID was not found, for messages: `with name: a`, `at position: 2`, or
@@ -269,12 +271,7 @@ function describeMissingChild(name: string | undefined, position: number | undef
  * such as `"remove element from"`
  * @returns The element or attribute, or the validation failure
  */
-export function locateChild(
-  schemaObj: schema,
-  id: string,
-  kind: ChildKind,
-  action: string
-): ValidationFailure | LocatedChild {
+export function locateChild(schemaObj: schema, id: string, kind: ChildKind, action: string): LocatedChild {
   const parsedId = parseRequiredId(id, kind.label);
   if (!parsedId.valid) {
     return parsedId;

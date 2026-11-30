@@ -8,7 +8,7 @@ import { unmarshal } from "@neumaennl/xmlbind-ts";
 import { schema } from "../../shared/types.js";
 
 /** The path of the folder with the XML files of the tests. */
-export const TEST_RESOURCES = join(import.meta.dirname, "test-resources");
+const TEST_RESOURCES = join(import.meta.dirname, "test-resources");
 
 /**
  * Returns the paths of all schemas in `src/__tests__/test-resources` and in the example files of the repository,

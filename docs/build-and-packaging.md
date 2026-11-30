@@ -4,8 +4,8 @@ title: Build and packaging
 description: How the extension is built, run, linted, packaged and checked - the build outputs and tsconfig files, the npm scripts, the scripts in TypeScript, running it in VS Code, the VSIX and its check, the generated schema classes, dependencies and the Node version, ESLint, the checks for duplicated and unused code, for the layers and for repeated anonymous types, the formatting with Prettier, CI, and planned changes.
 tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, dependencies]
 status: stable
-generated: { by: human:neumaennl, at: 2026-11-27T14:05:05Z }
-verified: { by: human:neumaennl, at: 2026-11-27T14:43:12Z }
+generated: { by: human:neumaennl, at: 2026-11-30T11:12:50Z }
+verified: { by: human:neumaennl, at: 2026-11-30T11:57:04Z }
 sources:
   - id: manifest
     resource: ../package.json
@@ -37,9 +37,9 @@ sources:
   - id: vscode-version
     resource: ../scripts/vscode-version.ts
     title: Derive the Node and @types versions from the VS Code version
-  - id: compiler-target
-    resource: ../scripts/lib/compiler-target.ts
-    title: ECMAScript edition per Node version
+  - id: project-files
+    resource: ../scripts/lib/project-files.ts
+    title: Values of the project that follow from the VS Code version
   - id: nvmrc
     resource: ../.nvmrc
     title: Node version for development and CI
@@ -108,7 +108,7 @@ The extension host loads `webview/main.js`, `webview/styles.css` and `node_modul
 
 ESLint takes the type information from the configurations that `tsconfig.json` references (the project service of `typescript-eslint`), so each TypeScript file must belong to at least one of them.
 
-All configurations use the same ECMAScript edition, currently ES2024: `tsconfig.extension.json`, `tsconfig.webview.json`, `tsconfig.nodeTools.json` and `tsconfig.extension-host-test.json` set it as `target` and as the `ESxxxx` entry of `lib`, and the test configurations inherit it. `lib` holds only the edition and, for the webview and the tests in the extension host, `DOM`. The edition follows the lowest supported VS Code version; `npm run vscode:update` changes it and `npm run vscode:check` checks it (see [VS Code and Node versions](#vs-code-and-node-versions)). The code can therefore use only the syntax and library features of that edition, which every supported VS Code version has.[^compiler-target]
+All configurations use the same ECMAScript edition, currently ES2024: `tsconfig.extension.json`, `tsconfig.webview.json`, `tsconfig.nodeTools.json` and `tsconfig.extension-host-test.json` set it as `target` and as the `ESxxxx` entry of `lib`, and the test configurations inherit it. `lib` holds only the edition and, for the webview and the tests in the extension host, `DOM`. The edition follows the lowest supported VS Code version; `npm run vscode:update` changes it and `npm run vscode:check` checks it (see [VS Code and Node versions](#vs-code-and-node-versions)). The code can therefore use only the syntax and library features of that edition, which every supported VS Code version has.[^project-files]
 
 ## The webview build
 
@@ -148,6 +148,16 @@ The test scripts and `npm run typecheck` are described in [Testing](testing.md#r
 - Relative imports name the file with its extension, for example `./lib/node-setup.ts`.
 - Imports of types only use `import type`.
 - Only syntax that disappears with the types is allowed; an `enum`, for example, is not.
+
+An entry script, the file that Node runs, contains only its command line and exports only its commands, such as `check()` and `update()` of `vscode-version.ts`, which its tests call. The rest is in the modules of `scripts/lib/`. Each has one responsibility, and its exports are its API (see [Code quality](development-guidelines.md#code-quality)):
+
+- `versions.ts`: version numbers, and the versions and values that follow from a VS Code release;
+- `release-data.ts`: downloading the data that they are derived from;
+- `project-files.ts`: these values in `package.json`, `.nvmrc` and the configurations;
+- `node-setup.ts`: installing a Node version and running commands with it;
+- `anonymous-types.ts`: finding repeated anonymous types (see [Anonymous types](#anonymous-types)).
+
+fallow counts every export of an entry script as used (see [Unused code](#unused-code)), so it does not find an export of an entry script that only its tests use.
 
 The scripts are ES modules because the whole package is one (`"type": "module"`). The scripts have tests of their own (see [Testing](testing.md#mocks-and-helpers)).
 
@@ -200,11 +210,11 @@ VS Code builds a release with the Electron version in the `target` of the `.npmr
 
 The runtime dependencies must accept the Node version of the extension host. `@neumaennl/xmlbind-ts` declares `>=24`, which fits; nothing checks this automatically yet (see [Known issues](known-issues.md#vscodecheck-does-not-check-the-node-versions-that-runtime-dependencies-require)).
 
-To change the lowest supported VS Code version, run `npm run vscode:update`. It lists the VS Code releases from the current minimum on, with their release date, Electron and Node version, the matching `@types/vscode` and `@types/node`, the ECMAScript edition, and the end of life of the Node version, and asks for the new minimum; `npm run vscode:update -- <version>` skips the question. It refuses a version whose Node version has no `@tsconfig/bases` configuration. It writes the four values to `package.json` and `.nvmrc`, and replaces the edition in all `tsconfig*.json` files and in `eslint.config.mjs`, changing nothing else in them.[^compiler-target] After asking, it installs the Node version with nvm, nvm-windows or fnm (or uses the running Node if it already has that version) and runs `npm install`, `npm run lint`, `npm test`, `npm run package` and `npm run package:verify` with it. Without a terminal, or if no version manager can install the Node version, it prints these steps instead. Then fix what fails, update the requirements in `README.md`, and commit the changes together.[^vscode-version]
+To change the lowest supported VS Code version, run `npm run vscode:update`. It lists the VS Code releases from the current minimum on, with their release date, Electron and Node version, the matching `@types/vscode` and `@types/node`, the ECMAScript edition, and the end of life of the Node version, and asks for the new minimum; `npm run vscode:update -- <version>` skips the question. It refuses a version whose Node version has no `@tsconfig/bases` configuration. It writes the four values to `package.json` and `.nvmrc`, and replaces the edition in all `tsconfig*.json` files and in `eslint.config.mjs`, changing nothing else in them.[^project-files] After asking, it installs the Node version with nvm, nvm-windows or fnm (or uses the running Node if it already has that version) and runs `npm install`, `npm run lint`, `npm test`, `npm run package` and `npm run package:verify` with it. Without a terminal, or if no version manager can install the Node version, it prints these steps instead. Then fix what fails, update the requirements in `README.md`, and commit the changes together.[^vscode-version]
 
 A Node version past its end of life is a poor choice: Node no longer fixes it, and current development tools stop supporting it.
 
-The script reads the GitHub API, `raw.githubusercontent.com` (VS Code's `.npmrc`, the Node release schedule and the `@tsconfig/bases` configurations), the Electron release list and the npm registry. It sends `GITHUB_TOKEN` or `GH_TOKEN` to the GitHub API if one of them is set. `npm run vscode:check` derives the values from `engines.vscode` in the same way and fails if `@types/vscode`, `@types/node` or `.nvmrc` differ, if there is no `@tsconfig/bases` configuration for the Node version, or if a `target`, an `ESxxxx` entry of `lib` or an `ecmaVersion` names another edition; CI runs it (see [CI](#ci)). If `@tsconfig/bases` raises the edition for a Node version, the check fails until `npm run vscode:update -- <current version>` has taken it over. The check does not ask TypeScript whether it supports the edition; `npm test` and `npm run lint` fail if it does not.[^vscode-version][^compiler-target][^ci]
+The script reads the GitHub API, `raw.githubusercontent.com` (VS Code's `.npmrc`, the Node release schedule and the `@tsconfig/bases` configurations), the Electron release list and the npm registry. It sends `GITHUB_TOKEN` or `GH_TOKEN` to the GitHub API if one of them is set. `npm run vscode:check` derives the values from `engines.vscode` in the same way and fails if `@types/vscode`, `@types/node` or `.nvmrc` differ, if there is no `@tsconfig/bases` configuration for the Node version, or if a `target`, an `ESxxxx` entry of `lib` or an `ecmaVersion` names another edition; CI runs it (see [CI](#ci)). If `@tsconfig/bases` raises the edition for a Node version, the check fails until `npm run vscode:update -- <current version>` has taken it over. The check does not ask TypeScript whether it supports the edition; `npm test` and `npm run lint` fail if it does not.[^vscode-version][^project-files][^ci]
 
 # Lint
 
@@ -254,7 +264,7 @@ To run one check alone, use `npx eslint .`, `npx fallow dupes --no-cache --fail-
 - **Failing.** `--fail-on-issues` makes every clone fail the run; without it, `fallow dupes` only reports them. There is no threshold of duplicated lines, because a percentage changes as the code grows. `--no-cache` keeps fallow from writing a cache into the checkout.
 - **No files.** A run that finds no files does not fail. fallow finds its files the same way for duplicated and for [unused code](#unused-code): from the root of the project, following `.gitignore` and `ignorePatterns`. So there is no list of paths or formats that could be wrong. Only a far too broad ignore pattern could leave no files, and that would be a visible change to `.fallowrc.jsonc`.
 
-The check only finds code that is written the same way. Logic that the extension and the webview each implement in their own way is not found (see [Duplicated and dead code](known-issues.md#duplicated-and-dead-code)). fallow leaves out the type arguments of calls, so calls that differ only in them look like copies (see [Type arguments of calls are not compared for duplicated code](known-issues.md#type-arguments-of-calls-are-not-compared-for-duplicated-code)).
+The check only finds code that is written the same way. Logic that the extension and the webview each implement in their own way is not found (see [Duplicated and dead code](known-issues.md#duplicated-and-dead-code)).
 
 Code that has to stay duplicated is put between two comments, each on its own line, with the reason after `--` (see [Code quality](development-guidelines.md#code-quality)):
 
@@ -263,14 +273,14 @@ Code that has to stay duplicated is put between two comments, each on its own li
 // fallow-ignore-end code-duplication
 ```
 
-`fallow dead-code` fails if the reason is missing (`require-suppression-reason`, see [Unused code](#unused-code)). Unlike the other kinds of ignore comments, fallow never reports a `code-duplication` comment as stale, whether it is a range, `fallow-ignore-next-line` or `fallow-ignore-file` ([fallow-rs/fallow#5406](https://github.com/fallow-rs/fallow/issues/5406)). So when the code is no longer duplicated, nothing fails; check the comments when you change the code they cover. There is one such range, around the type tests of the required fields of the commands.
+`fallow dead-code` fails if the reason is missing (`require-suppression-reason`, see [Unused code](#unused-code)). Unlike the other kinds of ignore comments, fallow never reports a `code-duplication` comment as stale, whether it is a range, `fallow-ignore-next-line` or `fallow-ignore-file` ([fallow-rs/fallow#5406](https://github.com/fallow-rs/fallow/issues/5406)). So when the code is no longer duplicated, nothing fails; check the comments when you change the code they cover.
 
 ## Unused code
 
 ESLint and TypeScript only find unused code within one file (see [ESLint](#eslint)). [fallow](https://fallow.tools) checks the whole project.[^fallow] It finds:
 
 - files that nothing imports;
-- exports and types that no other module imports, also when the same file uses them;
+- exports and types that no other module imports, also when the same file uses them; a type that an exported signature names counts as used (see below);
 - public, protected and static class members and enum members that nothing uses;
 - dependencies in `package.json` that no code uses, and packages that code uses but `package.json` does not list.
 
@@ -290,11 +300,12 @@ Besides `fallow dupes` (see [Duplicated code](#duplicated-code)), `npm run lint`
 
 The two runs of `fallow dead-code` use `--fail-on-issues`, so every finding fails the run, also the kinds that fallow only reports as warnings by default, such as an unused devDependency. There is no baseline. `--no-cache` keeps fallow from writing a cache into the checkout.
 
-`.fallowrc.jsonc` sets three rules:[^fallow]
+`.fallowrc.jsonc` sets four rules:[^fallow]
 
 - `require-suppression-reason`: an ignore comment must give its reason after `--`, as in `// fallow-ignore-next-line unused-export -- <reason>`;
 - `stale-suppressions` as an error: an ignore comment that no longer suppresses anything fails the run, so it is removed when it is no longer needed;
-- `unused-protected-class-members` as an error: a protected member that neither its class nor a subclass uses is a finding. fallow does not report it by default.
+- `unused-protected-class-members` as an error: a protected member that neither its class nor a subclass uses is a finding. fallow does not report it by default;
+- `private-type-leaks` as an error: an exported signature must not name a type that its module does not export, because callers could not name it. The types of exported signatures belong to the API of the module (see [Code quality](development-guidelines.md#code-quality)), so fallow does not report them as unused types while the rule is on, even if no other file imports them yet. Without the rule, fallow would ask to remove the `export` of such a type, and the two rules would ask for opposite fixes. A type that no exported signature names and that no other file imports is still reported.
 
 Its limits:
 
@@ -302,7 +313,7 @@ Its limits:
 - Protected members that are declared as constructor parameters, as in `constructor(protected readonly x: X)`, are not checked.
 - Without type information, fallow does not see that a member is used when it is called by a computed name, such as `obj[name]()`, through a class field ([fallow#4799](https://github.com/fallow-rs/fallow/issues/4799)). Such a member needs an ignore comment with the reason.
 - Members with decorators are not checked, because a decorator can use them.
-- The production mode also leaves out the configurations of the build tools. `readTarget()` in `scripts/lib/compiler-target.ts`, which only `vite.config.ts` uses, therefore has an ignore comment.
+- The production mode also leaves out the configurations of the build tools. `readTarget()` in `scripts/lib/project-files.ts`, which only `vite.config.ts` uses, therefore has an ignore comment.
 - fallow finds unused files, exports and members, not unused branches within a function, such as the cases of a `switch` that no caller reaches. The coverage report shows them (see [Testing](testing.md#coverage)), so compare it before and after a change that removes code.
 
 ## Anonymous types
@@ -410,7 +421,7 @@ The [Tech Stack Modernization](https://github.com/neumaennl/vscode-visual-xml-sc
 
 [^vscode-version]: Derive the Node and @types versions from the VS Code version
 
-[^compiler-target]: ECMAScript edition per Node version
+[^project-files]: Values of the project that follow from the VS Code version
 
 [^nvmrc]: Node version for development and CI
 

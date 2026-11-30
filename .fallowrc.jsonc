@@ -87,6 +87,10 @@
     "stale-suppressions": "error",
     // A protected class member that neither its class nor a subclass uses.
     "unused-protected-class-members": "error",
+    // An exported signature that names a type its module does not export. The types of exported
+    // signatures belong to the API of the module, so they are exported even if no other file imports
+    // them yet, and `unused-type` does not report them.
+    "private-type-leaks": "error",
   },
   // The check for duplicated code, `fallow dupes`. It also skips `ignorePatterns`.
   "duplicates": {

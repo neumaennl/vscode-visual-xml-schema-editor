@@ -62,7 +62,7 @@ export function rereadSchema(schemaObj: schema): schema {
  * @param schemaObj - The schema object, as `unmarshal()` returns it
  * @returns The schema in the form the webview receives
  */
-export function asReceivedByWebview(schemaObj: schema): schema {
+function asReceivedByWebview(schemaObj: schema): schema {
   return JSON.parse(JSON.stringify(schemaObj)) as schema;
 }
 

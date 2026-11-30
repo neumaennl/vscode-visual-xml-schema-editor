@@ -1,14 +1,13 @@
-// Looks up the ECMAScript edition for a Node major version in the @tsconfig/bases
-// configurations, and finds and replaces the edition in the TypeScript and ESLint
-// configurations of the project. Used by vscode-version.ts.
+// The values in the files of the project that follow from the lowest supported VS Code version:
+// engines.vscode, @types/vscode and @types/node in `package.json`, the Node version in `.nvmrc`, and the
+// ECMAScript edition in the TypeScript and ESLint configurations. Reads, checks and writes them. Used by
+// vscode-version.ts, and readTarget() by vite.config.ts.
 //
-// The edition is only the `target` of the base (for example `es2024` for Node 24);
-// its `ESNext.*` libraries are left out, because their content changes with every
-// TypeScript release. The configurations name the edition in `target`, in the
-// `ESxxxx` entries of `lib` (other entries such as `DOM` stay) and, in
-// `eslint.config.mjs`, in `ecmaVersion`.
+// The configurations name the edition in `target`, in the `ESxxxx` entries of `lib` (other entries such
+// as `DOM` stay) and, in `eslint.config.mjs`, in `ecmaVersion`.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ExpectedValues } from "./versions.ts";
 
 /** A place in a configuration that names the ECMAScript edition. */
 interface EditionUse {
@@ -100,69 +99,6 @@ const RULES: EditionRule[] = [
 ];
 
 /**
- * Returns the URL of the `@tsconfig/bases` configuration for a Node major version.
- *
- * @param major - The major version of Node
- * @returns The URL
- */
-function baseUrl(major: number): string {
-  return `https://raw.githubusercontent.com/tsconfig/bases/main/bases/node${major}.json`;
-}
-
-/**
- * Takes the ECMAScript edition from the `target` of a `@tsconfig/bases` configuration.
- *
- * @param text - The configuration
- * @param url - Where it comes from, for messages
- * @returns The edition in upper case, for example `ES2024`
- * @throws An {@link Error} if the text is not JSON or its target is not an edition `ESxxxx`
- */
-function parseBaseEdition(text: string, url: string): string {
-  let config: { compilerOptions?: { target?: unknown } };
-  try {
-    config = JSON.parse(text) as typeof config;
-  } catch {
-    throw new Error(`${url}: not valid JSON.`);
-  }
-  const target = config.compilerOptions?.target;
-  if (typeof target !== "string" || !/^es\d{4}$/i.test(target)) {
-    throw new Error(`${url}: expected a target ESxxxx, found ${JSON.stringify(target)}.`);
-  }
-  return target.toUpperCase();
-}
-
-/**
- * Downloads the ECMAScript edition of the `@tsconfig/bases` configuration for a Node major version.
- *
- * @param major - The major version of Node
- * @returns The edition, or undefined if there is no configuration for the version
- * @throws An {@link Error} if the request fails for another reason or the configuration has no edition
- */
-export async function loadEdition(major: number): Promise<string | undefined> {
-  const url = baseUrl(major);
-  const response = await fetch(url);
-  if (response.status === 404) {
-    return undefined;
-  }
-  if (!response.ok) {
-    throw new Error(`${url}: HTTP ${response.status}`);
-  }
-  return parseBaseEdition(await response.text(), url);
-}
-
-/**
- * Downloads the ECMAScript editions for several Node major versions.
- *
- * @param majors - The major versions of Node
- * @returns The edition per major version, undefined for those without a configuration
- */
-export async function loadEditions(majors: number[]): Promise<Map<number, string | undefined>> {
-  const unique = [...new Set(majors)];
-  const editions = await Promise.all(unique.map(loadEdition));
-  return new Map(unique.map((major, i) => [major, editions[i]]));
-}
-
-/**
  * Lists the configuration files of the project that name the edition, with their rule.
  *
  * @param dir - The root folder of the project
@@ -239,4 +175,77 @@ export function writeEdition(dir: string, edition: string): string[] {
     }
   }
   return [...changed];
+}
+
+/** The parts of `package.json` that are read and written. */
+interface PackageJson {
+  engines: { vscode: string };
+  devDependencies: Record<string, string>;
+}
+
+/** Where each value is in the project, for messages. */
+const VALUE_LABELS: Record<keyof ExpectedValues, string> = {
+  engines: "engines.vscode",
+  typesVscode: "@types/vscode",
+  typesNode: "@types/node",
+  nvmrc: ".nvmrc",
+};
+
+/**
+ * Reads `package.json`.
+ *
+ * @param dir - The root folder of the project
+ * @returns The parsed file and its text
+ */
+function readPackageJson(dir: string): { pkg: PackageJson; text: string } {
+  const text = readFileSync(join(dir, "package.json"), "utf8");
+  return { pkg: JSON.parse(text) as PackageJson, text };
+}
+
+/**
+ * Reads the values from `package.json` and `.nvmrc`.
+ *
+ * @param dir - The root folder of the project
+ * @returns The values; a missing `@types` package is `(missing)`
+ */
+export function readValues(dir: string): ExpectedValues {
+  const { pkg } = readPackageJson(dir);
+  return {
+    engines: pkg.engines.vscode,
+    typesVscode: pkg.devDependencies["@types/vscode"] ?? "(missing)",
+    typesNode: pkg.devDependencies["@types/node"] ?? "(missing)",
+    nvmrc: readFileSync(join(dir, ".nvmrc"), "utf8").trim(),
+  };
+}
+
+/**
+ * Checks the values in `package.json` and `.nvmrc` against the expected ones.
+ *
+ * @param dir - The root folder of the project
+ * @param expected - The values that follow from the VS Code version
+ * @returns One message per value that differs, empty if all match
+ */
+export function valueProblems(dir: string, expected: ExpectedValues): string[] {
+  const actual = readValues(dir);
+  const keys = Object.keys(expected) as Array<keyof ExpectedValues>;
+  return keys
+    .filter((key) => expected[key] !== actual[key])
+    .map((key) => `${VALUE_LABELS[key]}: is "${actual[key]}", expected "${expected[key]}"`);
+}
+
+/**
+ * Writes the values into `package.json` and `.nvmrc`. The other fields of `package.json` stay, and both
+ * files keep the line endings of `package.json` (Git may check files out with CRLF on Windows).
+ *
+ * @param dir - The root folder of the project
+ * @param values - The values to write
+ */
+export function writeValues(dir: string, values: ExpectedValues): void {
+  const { pkg, text } = readPackageJson(dir);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  pkg.engines.vscode = values.engines;
+  pkg.devDependencies["@types/vscode"] = values.typesVscode;
+  pkg.devDependencies["@types/node"] = values.typesNode;
+  writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`.replace(/\n/g, eol));
+  writeFileSync(join(dir, ".nvmrc"), `${values.nvmrc}${eol}`);
 }

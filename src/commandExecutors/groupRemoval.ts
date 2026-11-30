@@ -8,7 +8,7 @@ import { parseSchemaId, SchemaNodeType, type ParsedSchemaId } from "../../shared
 import { removeFrom } from "./nodeProperties.js";
 
 /** The kinds of definitions that the schema holds and that other components can reference. */
-type GroupKind = "group" | "attributeGroup";
+export type GroupKind = "group" | "attributeGroup";
 
 /** What a kind of group is, for the error messages, and the node type of a reference to it. */
 interface GroupKindInfo {

@@ -1,5 +1,12 @@
 # Knowledge Bundle Update Log
 
+## 2026-11-30
+
+- **Update**: fallow 3.51.0 compares the type arguments of calls when it looks for duplicated code ([fallow-rs/fallow#5401](https://github.com/fallow-rs/fallow/issues/5401)), so the type tests of the required fields of the commands are checked again. [Known issues](known-issues.md): removed "Type arguments of calls are not compared for duplicated code"; [Build and packaging](build-and-packaging.md#duplicated-code) no longer names the problem or a range of `code-duplication` ignore comments ([#481](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/481)).
+- **Update**: [Development guidelines](development-guidelines.md#code-quality): a module has one clear responsibility, and its exports are its API; what belongs to the API is exported, including the types of exported signatures, even if no other module imports them yet, and implementation details stay private. [Build and packaging](build-and-packaging.md#unused-code): fallow checks with `private-type-leaks` that an exported signature names no type that its module does not export, and does not report the types of exported signatures as unused ([#481](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/481)).
+- **Update**: [Build and packaging](build-and-packaging.md#scripts): an entry script contains only its command line and exports only its commands; the modules of `scripts/lib/` each have one responsibility: version numbers and what follows from a release (`versions.ts`), downloading the data (`release-data.ts`), the values in the files of the project (`project-files.ts`, formerly `compiler-target.ts`), installing Node (`node-setup.ts`) and finding repeated anonymous types (`anonymous-types.ts`). fallow counts every export of an entry script as used, so it does not find one that only tests use ([#481](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/481)).
+- **Update**: [Testing](testing.md#mocks-and-helpers) no longer names `asReceivedByWebview()`, which only the helpers `webviewSchemaWith()` and `webviewSchemaFromXml()` use ([#481](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/481)).
+
 ## 2026-11-27
 
 - **Update**: [Build and packaging](build-and-packaging.md#duplicated-code): fallow never reports a `code-duplication` ignore comment as stale, whatever its kind, not only the range ([fallow-rs/fallow#5406](https://github.com/fallow-rs/fallow/issues/5406)).

@@ -8,7 +8,7 @@ import { findComponentInTargetNamespace, forEachReferencedComponent, type Schema
 import type { ComplexTypeObject, LocalElementObject } from "../../shared/schemaObjects.js";
 
 /** A value that is one item or a list of them, as the schema classes hold particles. */
-type OneOrMany<T> = T | T[];
+export type OneOrMany<T> = T | T[];
 
 /** Called for each element particle of a content model. */
 export type ElementVisitor = (element: LocalElementObject) => void;

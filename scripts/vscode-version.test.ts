@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { installNode, runWith } from "./lib/node-setup.ts";
 import { release, releasesPage, stubFetch, tsconfigBaseUrl } from "./__tests__/releaseTestHelpers.ts";
-import { check, choose, formatTable, main, update, writeValues } from "./vscode-version.ts";
+import { check, main, update } from "./vscode-version.ts";
 
 const asker = { question: vi.fn<(query: string) => Promise<string>>(), close: vi.fn() };
 
@@ -106,12 +106,6 @@ afterEach(() => {
 });
 
 describe("vscode-version", () => {
-  describe("formatTable", () => {
-    test("should align the columns and underline the header", () => {
-      expect(formatTable(["A", "Long"], [["xyz", "1"]])).toBe("A    Long\n---  ----\nxyz  1");
-    });
-  });
-
   describe("check", () => {
     test("should return 0 if @types/vscode, @types/node, .nvmrc and the edition match engines.vscode", async () => {
       writeProject();
@@ -139,20 +133,6 @@ describe("vscode-version", () => {
       await expect(check(dir)).resolves.toBe(1);
       expect(console.error).toHaveBeenCalledWith('.nvmrc: is "24", expected "24.15.0"');
       expect(console.error).toHaveBeenCalledWith("Run `npm run vscode:update -- 1.125.0` to fix this.");
-    });
-  });
-
-  describe("writeValues", () => {
-    test("should write the values and keep the other fields and the CRLF line endings", () => {
-      const values = { engines: "^1.141.0", typesVscode: "~1.140.0", typesNode: "~24.19.0", nvmrc: "24.21.0" };
-
-      writeValues({ pkg: structuredClone(PACKAGE_JSON), crlf: true }, values, dir);
-
-      const pkg = read("package.json");
-      expect(pkg).toContain('"vscode": "^1.141.0"\r\n');
-      expect(pkg).toContain('"name": "fixture"');
-      expect(pkg.replace(/\r\n/g, "")).not.toContain("\n");
-      expect(read(".nvmrc")).toBe("24.21.0\r\n");
     });
   });
 
@@ -224,6 +204,33 @@ describe("vscode-version", () => {
       expect(asker.close).toHaveBeenCalled();
     });
 
+    test("should show the releases in a table and ask again until the version has @types and an edition", async () => {
+      writeProject();
+      stubReleases();
+      stubTerminal(true);
+      asker.question
+        .mockResolvedValueOnce("1.130.0")
+        .mockResolvedValueOnce("1.150.0")
+        .mockResolvedValueOnce(" 1.141.0 ")
+        .mockResolvedValueOnce("n");
+
+      await expect(update(undefined, dir)).resolves.toBe(0);
+
+      expect(asker.question).toHaveBeenCalledTimes(4);
+      expect(read(".nvmrc")).toBe("24.21.0\n");
+      const table = vi
+        .mocked(console.log)
+        .mock.calls.map(([text]) => String(text))
+        .find((text) => text.includes("VS Code"));
+      const [header = "", rule = "", ...rows] = (table ?? "").trim().split("\n");
+      expect(rule).toMatch(/^-+( {2}-+){7}$/);
+      expect(rows).toHaveLength(3);
+      expect(rows[0]).toMatch(/^1\.125\.0 \(current\) {2}2026-06-17 /);
+      for (const row of rows) {
+        expect(row.indexOf("2026-06-17")).toBe(header.indexOf("Released"));
+      }
+    });
+
     test("should only print the steps if the user declines", async () => {
       writeProject();
       stubReleases();
@@ -246,34 +253,6 @@ describe("vscode-version", () => {
 
       expect(console.error).toHaveBeenCalledWith("Could not install Node 24.21.0 with nvm, nvm-windows or fnm.");
       expect(runWith).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("choose", () => {
-    const rows = [
-      { vscode: "1.110.0", electron: "39.6.0", node: "22.22.0", typesNode: "22.20.5", edition: "ES2023" },
-      {
-        vscode: "1.125.0",
-        electron: "42.3.0",
-        node: "24.15.0",
-        typesVscode: "1.125.0",
-        typesNode: "24.13.6",
-        edition: "ES2024",
-      },
-      { vscode: "1.150.0", electron: "45.1.0", node: "26.2.0", typesVscode: "1.150.0", typesNode: "26.1.0" },
-    ];
-    const dates = { "1.110.0": "2026-03-09", "1.125.0": "2026-06-17", "1.150.0": "2027-06-16" };
-
-    test("should ask again until the answer is a version with both @types versions and an edition", async () => {
-      asker.question
-        .mockResolvedValueOnce("1.110.0")
-        .mockResolvedValueOnce("1.150.0")
-        .mockResolvedValueOnce(" 1.125.0 ");
-
-      await expect(choose(rows, dates, "1.125.0", asker)).resolves.toBe("1.125.0");
-
-      expect(asker.question).toHaveBeenCalledTimes(3);
-      expect(console.log).toHaveBeenCalledWith(expect.stringContaining("1.125.0 (current)"));
     });
   });
 

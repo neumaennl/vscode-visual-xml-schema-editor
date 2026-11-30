@@ -1,44 +1,74 @@
-import { findRepeatedTypes, type SourceText } from "./check-anonymous-types.ts";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { check } from "./check-anonymous-types.ts";
+
+/** An anonymous type that the check counts. */
+const REPEATED = "export let a: { name?: string };\n";
+
+let root: string;
 
 /**
- * Finds the repeated anonymous types in one file.
+ * Writes a file into the test folder, creating its folders.
  *
- * @param text - The text of the file
- * @returns The repeated types, as their normalized text
+ * @param path - The path below the test folder
+ * @param text - The content
  */
-function repeatedIn(text: string): string[] {
-  return findRepeatedTypes([{ path: "a.ts", text }]).map((repeated) => repeated.type);
+function writeSource(path: string, text: string): void {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
 }
 
-describe("findRepeatedTypes", () => {
-  test("should report an object type that occurs twice, with its places", () => {
-    const files: SourceText[] = [
-      { path: "a.ts", text: "let a: { name?: string };" },
-      { path: "b.ts", text: "\nfunction f(b: {\n  name?: string;\n}): void {}" },
-    ];
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "check-anonymous-types-"));
+  for (const folder of ["shared", "src", "webview-src"]) {
+    mkdirSync(join(root, folder));
+  }
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
-    expect(findRepeatedTypes(files)).toEqual([{ type: "{ name?: string }", places: ["a.ts:1", "b.ts:2"] }]);
-  });
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
 
-  test.each([
-    ["unions in another order", "let a: A | B; let b: B | A;", "A | B"],
-    ["function types", "let a: (item: A) => void; let b: (item: A) => void;", "(item: A) => void"],
-    ["tuples", "let a: [A, B]; let b: [A, B];", "[A, B]"],
-  ])("should report %s", (_case, text, type) => {
-    expect(repeatedIn(text)).toEqual([type]);
-  });
+describe("check-anonymous-types", () => {
+  describe("check", () => {
+    test("should return 0 and count the files of the production code if no anonymous type occurs twice", () => {
+      writeSource("shared/a.ts", REPEATED);
+      writeSource("src/nested/b.ts", "export let b: number;\n");
+      writeSource("webview-src/c.ts", "export let c: string;\n");
 
-  test.each([
-    ["the definition of a named type", "type N = A | B; let a: A | B;"],
-    ["X | undefined and X | null", "let a: A | undefined; let b: A | undefined; let c: A | null; let d: A | null;"],
-    ["unions of primitive types", "let a: number | string; let b: number | string;"],
-    ["functions without parameters that return a keyword type", "let a: () => void; let b: () => void;"],
-    [
-      "function types whose parameters have other names",
-      "let a: (next: string) => void; let b: (message: string) => void;",
-    ],
-    ["an empty object type", "let a: {}; let b: {};"],
-  ])("should not report %s", (_case, text) => {
-    expect(repeatedIn(text)).toEqual([]);
+      expect(check(root)).toBe(0);
+      expect(console.log).toHaveBeenCalledWith("✓ No anonymous type occurs twice in 3 files");
+    });
+
+    test("should return 1 and name each repeated type with its places", () => {
+      writeSource("shared/a.ts", REPEATED);
+      writeSource("webview-src/b.ts", `\n${REPEATED}`);
+
+      expect(check(root)).toBe(1);
+      expect(console.error).toHaveBeenCalledWith(
+        `✗ { name?: string } occurs 2 times: ${join("shared", "a.ts")}:1, ${join("webview-src", "b.ts")}:2`
+      );
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining('see "Named types"'));
+    });
+
+    test("should leave out tests, type tests, test helpers, mocks, generated classes and other files", () => {
+      writeSource("src/a.ts", REPEATED);
+      writeSource("src/a.test.ts", REPEATED);
+      writeSource("shared/a.test-d.ts", REPEATED);
+      writeSource("src/__tests__/helpers.ts", REPEATED);
+      writeSource("src/__mocks__/vscode.ts", REPEATED);
+      writeSource("shared/generated/types.ts", REPEATED);
+      writeSource("webview-src/node_modules/lib.ts", REPEATED);
+      writeSource("webview-src/styles.css", "a {}\n");
+      writeSource("test/integration/a.ts", REPEATED);
+
+      expect(check(root)).toBe(0);
+      expect(console.log).toHaveBeenCalledWith("✓ No anonymous type occurs twice in 1 files");
+    });
   });
 });

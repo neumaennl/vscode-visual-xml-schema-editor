@@ -11,7 +11,7 @@ import { renameReferencesInTargetNamespace } from "../schemaReferences/reference
 import type { SimpleTypeObject, ComplexTypeObject, NamedTypeObject } from "../../shared/schemaObjects.js";
 
 /** The types of each kind, top-level or anonymous. */
-interface TypesOfKind {
+export interface TypesOfKind {
   simpleType: SimpleTypeObject;
   complexType: ComplexTypeObject;
 }

@@ -7,7 +7,7 @@
  * Extended interface for Element to include `getBBox` method used in SVG tests.
  * jsdom doesn't implement `getBBox`, so we need to add it for testing.
  */
-export interface ElementWithGetBBox extends Element {
+interface ElementWithGetBBox extends Element {
   getBBox(): DOMRect;
 }
 

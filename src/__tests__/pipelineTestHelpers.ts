@@ -89,7 +89,7 @@ export const COMPLEX_TYPES_WITH_ANY_ATTRIBUTE: ReadonlyArray<readonly [string, s
  * @param command - The schema editing command to execute
  * @returns The full `CommandExecutionResult` (success or failure)
  */
-export function runCommand(xml: string, command: SchemaCommand): CommandExecutionResult {
+function runCommand(xml: string, command: SchemaCommand): CommandExecutionResult {
   return new CommandProcessor().execute(command, xml);
 }
 

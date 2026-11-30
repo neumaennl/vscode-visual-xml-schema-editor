@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
-import { readTarget } from "./scripts/lib/compiler-target.ts";
+import { readTarget } from "./scripts/lib/project-files.ts";
 
 /** Size above which the build warns about a file of the webview, as webpack's performance hints did. */
 const MAX_FILE_SIZE = 1024 * 1024;

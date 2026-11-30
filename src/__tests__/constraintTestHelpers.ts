@@ -7,7 +7,7 @@ import { XSD_NAMESPACE } from "../../shared/builtInTypes.js";
 import { schema } from "../../shared/types.js";
 
 /** The target namespace of {@link schemaInTargetNamespace}, which has the prefix `t`. */
-export const TARGET_NAMESPACE = "urn:t";
+const TARGET_NAMESPACE = "urn:t";
 
 /**
  * Unmarshals a schema with the target namespace {@link TARGET_NAMESPACE} and the prefixes `xs` and `t`.

@@ -4,8 +4,8 @@ title: Development guidelines
 description: Rules for everyone who changes the extension - code size, code quality, formatting and ESLint, structure reviews, TypeScript and naming, VS Code and Node versions, TSDoc, tests, documentation and the knowledge bundle, issues, what to check before committing, and commits.
 tags: [guidelines, conventions, code-quality, typescript, documentation, workflow]
 status: stable
-generated: { by: human:neumaennl, at: 2026-11-27T13:43:28Z }
-verified: { by: human:neumaennl, at: 2026-11-27T13:50:16Z }
+generated: { by: human:neumaennl, at: 2026-11-30T10:53:11Z }
+verified: { by: human:neumaennl, at: 2026-11-30T11:57:04Z }
 sources:
   - id: eslint
     resource: ../eslint.config.mjs
@@ -48,7 +48,7 @@ Blank lines, comments and the line breaks that Prettier adds count as well. ESLi
 
 - Avoid duplicated code. Move it into a shared function, class or module. `npm run lint` reports duplicated code with fallow, also in tests and also when names were changed (see [Build and packaging](build-and-packaging.md#duplicated-code)).[^fallow]
 - Remove code that nothing uses. `npm run lint` reports unused files, exports, class members and dependencies with fallow, also code that only tests use (see [Build and packaging](build-and-packaging.md#unused-code)).[^fallow]
-- Export only what other modules use. Tests use a module through its exports; do not export something only so that a test can call it.
+- Each module has one clear responsibility, and its exports are its API, the boundary to the other modules. Export what belongs to that API: what other modules need to use the module, including the types of its exported signatures, even if no other module imports them yet. Keep implementation details private. Tests use a module through its exports; do not export something only so that a test can call it. `npm run lint` reports an exported signature that names a type the module does not export (see [Build and packaging](build-and-packaging.md#unused-code)).[^fallow]
 - A conditional expression (`a ? b : c`) spans at most three lines. Write a longer one, for example one with array or object literals in its branches or a nested one, as `if`/`else`. The local ESLint rule `style/max-ternary-lines` checks this.[^eslint]
 - Prettier formats the code, the configuration files and the documentation. `npm run format` formats all files, and VS Code formats them on save; `npm run lint` checks the formatting (see [Build and packaging](build-and-packaging.md#formatting)).[^prettier]
 - `npm run lint` must report no errors, and as few warnings as possible. `npm run lint:fix` fixes what it can. The rules are described in [Build and packaging](build-and-packaging.md#lint).[^eslint]

@@ -12,7 +12,7 @@ import { locateNodeById, type LocatedNode } from "../schemaNavigator.js";
 import { identifyChild, type ChildMatcher } from "../commandUtils.js";
 
 /** A child that the validator found: its parsed ID, its parent, and a matcher that identifies it. */
-export interface LocatedChild {
+export interface ValidatedChild {
   parsed: ParsedSchemaId;
   location: LocatedNode;
   child: ChildMatcher;
@@ -86,7 +86,7 @@ export function locateValidated(schemaObj: schema, nodeId: string): LocatedNode 
  * @returns The parsed ID, the parent and a matcher for the child
  * @throws An {@link Error} if the parent is not found
  */
-export function locateChildValidated(schemaObj: schema, childId: string, label: string): LocatedChild {
+export function locateChildValidated(schemaObj: schema, childId: string, label: string): ValidatedChild {
   const parsed = parseSchemaId(childId);
   return {
     parsed,

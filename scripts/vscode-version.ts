@@ -12,49 +12,20 @@
 //   node scripts/vscode-version.ts check
 //     Fails if `@types/vscode`, `@types/node`, `.nvmrc` or the edition in the
 //     configurations don't match `engines.vscode`.
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { createInterface, type Interface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
-import { editionProblems, loadEdition, loadEditions, writeEdition } from "./lib/compiler-target.ts";
 import { installNode, runWith } from "./lib/node-setup.ts";
-import {
-  deriveVersions,
-  electronOf,
-  expectedValues,
-  listReleases,
-  loadSharedData,
-  parseVersion,
-  type DerivedVersions,
-  type ExpectedValues,
-} from "./lib/vscode-releases.ts";
+import { editionProblems, readValues, valueProblems, writeEdition, writeValues } from "./lib/project-files.ts";
+import { electronOf, listReleases, loadEdition, loadEditions, loadSharedData } from "./lib/release-data.ts";
+import { deriveVersions, expectedValues, parseVersion, type DerivedVersions } from "./lib/versions.ts";
 
 /** The terminal interface; only `question()` is used. */
 type Asker = Pick<Interface, "question">;
 
-/** The parts of `package.json` that the script reads and writes. */
-export interface PackageJson {
-  engines: { vscode: string };
-  devDependencies: Record<string, string>;
-}
-
 /** The versions of a VS Code release with the ECMAScript edition of its Node version. */
-export type ReleaseRow = DerivedVersions & { edition?: string };
-
-/** `package.json` as read from disk, with its line endings. */
-export interface Manifest {
-  pkg: PackageJson;
-  crlf: boolean;
-}
+type ReleaseRow = DerivedVersions & { edition?: string };
 
 const STEPS = ["npm install", "npm run lint", "npm test", "npm run package", "npm run package:verify"];
-
-const LABELS: Record<keyof ExpectedValues, string> = {
-  engines: "engines.vscode",
-  typesVscode: "@types/vscode",
-  typesNode: "@types/node",
-  nvmrc: ".nvmrc",
-};
 
 /**
  * Formats rows as a text table with aligned columns.
@@ -63,7 +34,7 @@ const LABELS: Record<keyof ExpectedValues, string> = {
  * @param rows - The cells
  * @returns The table
  */
-export function formatTable(header: string[], rows: string[][]): string {
+function formatTable(header: string[], rows: string[][]): string {
   const widths = header.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i]?.length ?? 0)));
   const line = (cells: string[]): string =>
     cells
@@ -74,24 +45,6 @@ export function formatTable(header: string[], rows: string[][]): string {
 }
 
 /**
- * Reads `package.json` and `.nvmrc`.
- *
- * @param dir - The folder that contains both files
- * @returns The manifest with its line endings, and the current values
- */
-function readCurrent(dir: string): Manifest & { actual: ExpectedValues } {
-  const text = readFileSync(join(dir, "package.json"), "utf8");
-  const pkg = JSON.parse(text) as PackageJson;
-  const actual = {
-    engines: pkg.engines.vscode,
-    typesVscode: pkg.devDependencies["@types/vscode"] ?? "(missing)",
-    typesNode: pkg.devDependencies["@types/node"] ?? "(missing)",
-    nvmrc: readFileSync(join(dir, ".nvmrc"), "utf8").trim(),
-  };
-  return { pkg, crlf: text.includes("\r\n"), actual };
-}
-
-/**
  * Checks that `@types/vscode`, `@types/node`, `.nvmrc` and the ECMAScript edition
  * in the configurations match `engines.vscode`.
  *
@@ -99,16 +52,11 @@ function readCurrent(dir: string): Manifest & { actual: ExpectedValues } {
  * @returns The exit code: 0 if everything matches, 1 otherwise
  */
 export async function check(dir = "."): Promise<number> {
-  const { actual } = readCurrent(dir);
-  const vscode = parseVersion(actual.engines).join(".");
+  const vscode = parseVersion(readValues(dir).engines).join(".");
   const derived = deriveVersions(vscode, { ...(await loadSharedData()), electron: await electronOf(vscode) });
-  const expected = expectedValues(derived);
-  const keys = Object.keys(expected) as Array<keyof ExpectedValues>;
   const nodeMajor = parseVersion(derived.node)[0];
   const problems = [
-    ...keys
-      .filter((key) => expected[key] !== actual[key])
-      .map((key) => `${LABELS[key]}: is "${actual[key]}", expected "${expected[key]}"`),
+    ...valueProblems(dir, expectedValues(derived)),
     ...editionProblems(dir, nodeMajor, await loadEdition(nodeMajor)),
   ];
   console.log(`VS Code ${vscode} ships Electron ${derived.electron} with Node ${derived.node}.`);
@@ -132,12 +80,7 @@ export async function check(dir = "."): Promise<number> {
  * @param rl - The terminal interface
  * @returns The chosen VS Code version
  */
-export async function choose(
-  rows: ReleaseRow[],
-  dates: Record<string, string>,
-  current: string,
-  rl: Asker
-): Promise<string> {
+async function choose(rows: ReleaseRow[], dates: Record<string, string>, current: string, rl: Asker): Promise<string> {
   const header = [
     "VS Code",
     "Released",
@@ -168,23 +111,6 @@ export async function choose(
     }
     console.log(`Choose a version from the table that has both @types versions and an ECMAScript edition.`);
   }
-}
-
-/**
- * Writes the expected values into `package.json` and `.nvmrc`, keeping the line
- * endings of `package.json` (Git may check files out with CRLF on Windows).
- *
- * @param manifest - The parsed `package.json` and its line endings
- * @param values - The values to write
- * @param dir - The folder with `package.json` and `.nvmrc`
- */
-export function writeValues({ pkg, crlf }: Manifest, values: ExpectedValues, dir = "."): void {
-  const eol = crlf ? "\r\n" : "\n";
-  pkg.engines.vscode = values.engines;
-  pkg.devDependencies["@types/vscode"] = values.typesVscode;
-  pkg.devDependencies["@types/node"] = values.typesNode;
-  writeFileSync(join(dir, "package.json"), `${JSON.stringify(pkg, null, 2)}\n`.replace(/\n/g, eol));
-  writeFileSync(join(dir, ".nvmrc"), `${values.nvmrc}${eol}`);
 }
 
 /**
@@ -238,20 +164,19 @@ function printSteps(version: string): void {
  *
  * @param rows - The derived versions per release
  * @param dates - Release date per VS Code version
- * @param manifest - The parsed `package.json` and its line endings
+ * @param current - The current minimum VS Code version
  * @param requested - The new minimum VS Code version, or undefined to ask
  * @param dir - The folder with `package.json`, `.nvmrc` and the configurations
- * @returns The written values and whether to run the steps
+ * @returns The Node version of the new minimum and whether to run the steps
  * @throws An {@link Error} if the version is not a release in the table or its Node version has no ECMAScript edition
  */
 async function apply(
   rows: ReleaseRow[],
   dates: Record<string, string>,
-  manifest: Manifest,
+  current: string,
   requested: string | undefined,
   dir: string
-): Promise<{ values: ExpectedValues; run: boolean }> {
-  const current = parseVersion(manifest.pkg.engines.vscode).join(".");
+): Promise<{ nodeVersion: string; run: boolean }> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
     const vscode = requested ?? (await choose(rows, dates, current, rl));
@@ -263,14 +188,14 @@ async function apply(
       throw new Error(`There is no @tsconfig/bases configuration for Node ${parseVersion(derived.node)[0]}.`);
     }
     const values = expectedValues(derived);
-    writeValues(manifest, values, dir);
+    writeValues(dir, values);
     const changed = writeEdition(dir, derived.edition);
     console.log(
       `Set engines.vscode ${values.engines}, @types/vscode ${values.typesVscode}, ` +
         `@types/node ${values.typesNode}, .nvmrc ${values.nvmrc} and the ECMAScript edition ${derived.edition}` +
         (changed.length > 0 ? ` (changed ${changed.join(", ")}).` : ".")
     );
-    return { values, run: await confirmSteps(rl, values.nvmrc) };
+    return { nodeVersion: values.nvmrc, run: await confirmSteps(rl, values.nvmrc) };
   } finally {
     rl.close();
   }
@@ -288,9 +213,8 @@ export async function update(requested: string | undefined, dir = "."): Promise<
   if (!requested && !process.stdin.isTTY) {
     throw new Error("Not running in a terminal: give the VS Code version, for example `update 1.125.0`.");
   }
-  const { pkg, crlf, actual } = readCurrent(dir);
-  const currentMinor = parseVersion(actual.engines)[1];
-  const fromMinor = Math.min(currentMinor, requested ? parseVersion(requested)[1] : Infinity);
+  const current = parseVersion(readValues(dir).engines);
+  const fromMinor = Math.min(current[1], requested ? parseVersion(requested)[1] : Infinity);
   const [shared, releases] = await Promise.all([loadSharedData(), listReleases(fromMinor)]);
   const derived = await Promise.all(
     releases.map(async (r) => deriveVersions(r.version, { ...shared, electron: await electronOf(r.version) }))
@@ -299,12 +223,12 @@ export async function update(requested: string | undefined, dir = "."): Promise<
   const editions = await loadEditions(derived.map(nodeMajor));
   const rows: ReleaseRow[] = derived.map((r) => ({ ...r, edition: editions.get(nodeMajor(r)) }));
   const dates = Object.fromEntries(releases.map((r) => [r.version, r.date]));
-  const { values, run } = await apply(rows, dates, { pkg, crlf }, requested, dir);
+  const { nodeVersion, run } = await apply(rows, dates, current.join("."), requested, dir);
   if (!run) {
-    printSteps(values.nvmrc);
+    printSteps(nodeVersion);
     return 0;
   }
-  return runSteps(values.nvmrc);
+  return runSteps(nodeVersion);
 }
 
 /**

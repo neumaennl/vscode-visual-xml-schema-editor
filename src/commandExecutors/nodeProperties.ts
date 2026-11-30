@@ -8,10 +8,10 @@
 import { assumeRemoved } from "./assumeValidated.js";
 
 /** The names of the optional array properties of a node. */
-type ArrayKeys<N> = { [K in keyof N]-?: NonNullable<N[K]> extends unknown[] ? K : never }[keyof N];
+export type ArrayKeys<N> = { [K in keyof N]-?: NonNullable<N[K]> extends unknown[] ? K : never }[keyof N];
 
 /** The type of the items of an array property. */
-type ItemOf<N, K extends keyof N> = NonNullable<N[K]> extends Array<infer T> ? T : never;
+export type ItemOf<N, K extends keyof N> = NonNullable<N[K]> extends Array<infer T> ? T : never;
 
 /**
  * Appends an item to an optional array property, creating the array if needed.

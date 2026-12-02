@@ -101,6 +101,11 @@ class SchemaEditorApp {
    */
   private setupMessageListener(): void {
     window.addEventListener("message", (event: MessageEvent<ExtensionMessage>) => {
+      // VS Code's host page passes the extension's messages on with the webview's own origin,
+      // on the desktop and on the web, so a message from any other origin is not from the extension.
+      if (event.origin !== window.origin) {
+        return;
+      }
       const message = event.data;
 
       switch (message.command) {

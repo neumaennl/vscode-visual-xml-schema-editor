@@ -4,8 +4,8 @@ title: Messaging
 description: The message protocol between the extension host and the webview - the messages in both directions and the order in which they arrive.
 tags: [messaging, protocol, postMessage, commands, webview]
 status: stable
-generated: { by: human:neumaennl, at: 2026-11-26T13:48:20Z }
-verified: { by: human:neumaennl, at: 2026-11-26T14:29:55Z }
+generated: { by: human:neumaennl, at: 2026-12-02T12:53:49Z }
+verified: { by: human:neumaennl, at: 2026-12-02T13:20:08Z }
 sources:
   - id: messages
     resource: ../shared/messages.ts
@@ -30,7 +30,7 @@ The extension host and the webview run in separate processes and only talk throu
 
 # Channel
 
-Both sides use the VS Code webview API: the provider calls `webview.postMessage()` and listens with `onDidReceiveMessage`, the webview calls `vscode.postMessage()` and listens for `message` events on `window`.[^webview-provider][^webview-main] Messages are copied between the processes, so only data arrives: the schema object that `unmarshal` creates on the extension side reaches the webview as plain objects without the classes' prototypes. The webview therefore uses the generated classes only as types (see [Schema model](schema-model.md)).
+Both sides use the VS Code webview API: the provider calls `webview.postMessage()` and listens with `onDidReceiveMessage`, the webview calls `vscode.postMessage()` and listens for `message` events on `window`.[^webview-provider][^webview-main] VS Code's host page passes the messages of the extension on to the webview with the webview's own origin, on the desktop and on the web, so the webview ignores a `message` event from any other origin. Messages are copied between the processes, so only data arrives: the schema object that `unmarshal` creates on the extension side reaches the webview as plain objects without the classes' prototypes. The webview therefore uses the generated classes only as types (see [Schema model](schema-model.md)).
 
 All messages have the same shape, defined in `shared/messages.ts`:[^messages]
 

@@ -5,6 +5,7 @@
 - **Update**: [Build and packaging](build-and-packaging.md#ci): the workflow `codeql.yml` scans JavaScript, TypeScript and the workflows with CodeQL on pushes to `main` and the editor branch, on every pull request and weekly; GitHub's default setup is not used, because it would only scan `main` and the pull requests into it.
 - **Update**: [Build and packaging](build-and-packaging.md#ci): CodeQL runs the query suite `security-extended` instead of the default one; the quality queries are left out, because ESLint and fallow check the code quality.
 - **Update**: [Build and packaging](build-and-packaging.md#locked-actions) has a new section "Locked actions": the lockfile `.github/workflows/actions.lock` pins the actions of the workflows to commits, the workflows name exact versions, and `gh actions-lock` writes the lockfile. Its description, here and in [the index](index.md), mentions it; the index also gets the full description, which named neither the check for the layers nor the one for repeated anonymous types.
+- **Update**: [Messaging](messaging.md#channel): the webview ignores `message` events whose origin is not its own, because VS Code's host page passes the messages of the extension on with that origin, on the desktop and on the web; CodeQL had reported the listener for its missing origin check.
 
 ## 2026-11-30
 

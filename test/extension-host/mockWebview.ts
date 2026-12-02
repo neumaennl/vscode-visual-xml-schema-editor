@@ -9,7 +9,8 @@ const vscodeApi = acquireVsCodeApi();
 let editSent = false;
 
 window.addEventListener("message", (event: MessageEvent<{ command: string }>) => {
-  if (event.data.command !== "updateSchema" || editSent) {
+  // Like the real webview, the mock accepts only messages with its own origin.
+  if (event.origin !== window.origin || event.data.command !== "updateSchema" || editSent) {
     return;
   }
   editSent = true;

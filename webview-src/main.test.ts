@@ -69,14 +69,15 @@ describe("SchemaEditorApp", () => {
   /**
    * Loads the module and returns a function that sends a message to the message listener it registers.
    *
-   * @returns The function that sends a message with a command and its data
+   * @returns The function that sends a message with a command and its data, by default with the
+   *   webview's own origin, like the messages of the extension
    */
-  async function loadMain(): Promise<(command: string, data: unknown) => void> {
+  async function loadMain(): Promise<(command: string, data: unknown, origin?: string) => void> {
     const addEventListenerSpy = vi.spyOn(window, "addEventListener");
     await import("./main");
     const messageHandler = addEventListenerSpy.mock.calls.find((call) => call[0] === "message")?.[1] as EventListener;
-    return (command, data) => {
-      messageHandler(new MessageEvent("message", { data: { command, data } }));
+    return (command, data, origin = window.origin) => {
+      messageHandler(new MessageEvent("message", { data: { command, data }, origin }));
     };
   }
 
@@ -95,6 +96,18 @@ describe("SchemaEditorApp", () => {
 
     // Verify state is saved
     expect(mockSetState).toHaveBeenCalled();
+  });
+
+  test("should ignore a message from another origin", async () => {
+    const send = await loadMain();
+
+    send(
+      "updateSchema",
+      { _namespacePrefixes: { xs: XSD_NAMESPACE }, element: [{ name: "test" }] },
+      "https://example.com"
+    );
+
+    expect(mockSetState).not.toHaveBeenCalled();
   });
 
   test.each([

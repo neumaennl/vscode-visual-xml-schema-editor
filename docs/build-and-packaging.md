@@ -1,11 +1,11 @@
 ---
 type: Build Process
 title: Build and packaging
-description: How the extension is built, run, linted, packaged and checked - the build outputs and tsconfig files, the npm scripts, the scripts in TypeScript, running it in VS Code, the VSIX and its check, the generated schema classes, dependencies and the Node version, ESLint, the checks for duplicated and unused code, for the layers and for repeated anonymous types, the formatting with Prettier, CI, and planned changes.
-tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, codeql, dependencies]
+description: How the extension is built, run, linted, packaged and checked - the build outputs and tsconfig files, the npm scripts, the scripts in TypeScript, running it in VS Code, the VSIX and its check, the generated schema classes, dependencies and the Node version, ESLint, the checks for duplicated and unused code, for the layers and for repeated anonymous types, the formatting with Prettier, CI and the locked GitHub Actions, and planned changes.
+tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, codeql, actions-lockfile, dependencies]
 status: stable
-generated: { by: human:neumaennl, at: 2026-12-02T11:56:55Z }
-verified: { by: human:neumaennl, at: 2026-12-02T12:00:58Z }
+generated: { by: human:neumaennl, at: 2026-12-02T12:53:21Z }
+verified: { by: human:neumaennl, at: 2026-12-02T13:20:08Z }
 sources:
   - id: manifest
     resource: ../package.json
@@ -79,6 +79,12 @@ sources:
   - id: codeql
     resource: ../.github/workflows/codeql.yml
     title: CodeQL workflow
+  - id: actions-lock
+    resource: ../.github/workflows/actions.lock
+    title: Lockfile of the GitHub Actions
+  - id: lockfiles
+    resource: https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles
+    title: "GitHub Docs: Workflow dependency lockfiles"
   - id: issue-340
     resource: https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/340
     title: Tech Stack Modernization
@@ -400,6 +406,16 @@ The workflow `ci.yml` runs on pushes to `main` and on every pull request, whatev
 
 The workflow `codeql.yml` scans the code with CodeQL on pushes to `main` and to the editor branch `copilot/add-editor-capabilities`, on every pull request and once a week, so that new queries also check code that has not changed. It analyzes JavaScript and TypeScript, and the workflows themselves (`actions`); neither needs a build, so the workflow installs no dependencies. It runs the query suite `security-extended`, which adds security queries of lower precision or severity to the default ones; the quality queries are left out, because ESLint and fallow check the code quality (see [Lint](#lint)). The results appear under code scanning in the Security tab of the repository. GitHub's default setup of code scanning is not used, because it only scans `main` and the pull requests into it, while the work happens on the editor branch.[^codeql]
 
+## Locked actions
+
+The lockfile `.github/workflows/actions.lock` pins every action of the workflows, including the actions that they use themselves, to a commit.[^actions-lock] When a workflow runs, GitHub runs the locked commit and checks that it still comes from the same repository. So a tag that someone moves to other code does not change what runs.[^lockfiles]
+
+- The workflows name each action with its exact version, such as `actions/checkout@v7.0.1`, not a major version that moves.
+- The GitHub CLI extension `gh-actions-lock` writes the lockfile; it is not edited by hand. Install it with `gh extension install github/gh-actions-lock`.
+- `gh actions-lock` adds new actions and new workflows and changes the version in the workflows to the exact one. `gh actions-lock --verify` checks the lockfile without changing it.
+- Dependabot updates the lockfile together with the action. It does not add a workflow that is not in the lockfile yet, so run `gh actions-lock` after adding a workflow.
+- CodeQL does not report locked actions as unpinned.
+
 # Planned changes
 
 The [Tech Stack Modernization](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/340) plans one more change to the build:[^issue-340]
@@ -453,5 +469,9 @@ The [Tech Stack Modernization](https://github.com/neumaennl/vscode-visual-xml-sc
 [^ci]: CI workflow
 
 [^codeql]: CodeQL workflow
+
+[^actions-lock]: Lockfile of the GitHub Actions
+
+[^lockfiles]: GitHub Docs: Workflow dependency lockfiles
 
 [^issue-340]: Tech Stack Modernization

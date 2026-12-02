@@ -27,10 +27,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Use Node.js from .nvmrc
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: "npm"
@@ -70,7 +70,7 @@ jobs:
         run: echo "version=$(node -p "require('./package.json').engines.vscode.slice(1)")" >> "$GITHUB_OUTPUT"
 
       - name: Cache VS Code for the extension-host tests
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: .vscode-test/vscode-linux-x64-${{ steps.vscode-version.outputs.version }}
           key: vscode-linux-x64-${{ steps.vscode-version.outputs.version }}
@@ -84,7 +84,7 @@ jobs:
 
       - name: Publish JUnit test report to the job summary
         if: always() && hashFiles('test-results/vitest-junit.xml') != ''
-        uses: dorny/test-reporter@v3
+        uses: dorny/test-reporter@v3.2.0
         with:
           name: Vitest
           report-title: Vitest
@@ -97,7 +97,7 @@ jobs:
       # from forks get no write access, so they are left out.
       - name: Report coverage
         if: always() && hashFiles('coverage/coverage-summary.json') != ''
-        uses: davelosert/vitest-coverage-report-action@v2
+        uses: davelosert/vitest-coverage-report-action@v2.13.2
         with:
           # Without this, the action reads whichever config file it finds first,
           # possibly vite.config.ts, which has no thresholds.
@@ -106,7 +106,7 @@ jobs:
 
       - name: Publish extension-host test report to the job summary
         if: always() && hashFiles('test-results/extension-host.json') != ''
-        uses: dorny/test-reporter@v3
+        uses: dorny/test-reporter@v3.2.0
         with:
           name: Extension host
           report-title: Extension host

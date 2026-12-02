@@ -2,10 +2,10 @@
 type: Build Process
 title: Build and packaging
 description: How the extension is built, run, linted, packaged and checked - the build outputs and tsconfig files, the npm scripts, the scripts in TypeScript, running it in VS Code, the VSIX and its check, the generated schema classes, dependencies and the Node version, ESLint, the checks for duplicated and unused code, for the layers and for repeated anonymous types, the formatting with Prettier, CI, and planned changes.
-tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, dependencies]
+tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, codeql, dependencies]
 status: stable
-generated: { by: human:neumaennl, at: 2026-11-30T11:12:50Z }
-verified: { by: human:neumaennl, at: 2026-11-30T11:57:04Z }
+generated: { by: human:neumaennl, at: 2026-12-02T10:06:35Z }
+verified: { by: human:neumaennl, at: 2026-12-02T10:17:10Z }
 sources:
   - id: manifest
     resource: ../package.json
@@ -76,6 +76,9 @@ sources:
   - id: ci
     resource: ../.github/workflows/ci.yml
     title: CI workflow
+  - id: codeql
+    resource: ../.github/workflows/codeql.yml
+    title: CodeQL workflow
   - id: issue-340
     resource: https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/340
     title: Tech Stack Modernization
@@ -395,6 +398,8 @@ The workflow `ci.yml` runs on pushes to `main` and on every pull request, whatev
 6. The [tests in the extension host](testing.md#tests-in-the-extension-host) on the build from step 4: `npm run stage:extension-host` compiles only the tests and assembles `.vscode-test/`, and `xvfb-run -a npx vscode-test --reporter json` runs them with a virtual display, because the runner has none; `npm run test:extension-host` is not used, because its `pretest` would compile the extension again. The JSON report replaces Mocha's default reporter, so the test names are missing from the log. The downloaded VS Code is cached under its version, so CI downloads it only when the version changes or the cache expired.
 7. The job summary gets the test reports of Vitest and of the extension host, and the coverage report, which on pull requests from this repository is also kept up to date in a comment. A report is missing if its input file is, for example when an earlier step failed; the coverage report is also missing when a Vitest test fails, because Vitest then writes no coverage files.
 
+The workflow `codeql.yml` scans the code with CodeQL on pushes to `main` and to the editor branch `copilot/add-editor-capabilities`, on every pull request and once a week, so that new queries also check code that has not changed. It analyzes JavaScript and TypeScript, and the workflows themselves (`actions`); neither needs a build, so the workflow installs no dependencies. The results appear under code scanning in the Security tab of the repository. GitHub's default setup of code scanning is not used, because it only scans `main` and the pull requests into it, while the work happens on the editor branch.[^codeql]
+
 # Planned changes
 
 The [Tech Stack Modernization](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/340) plans one more change to the build:[^issue-340]
@@ -446,5 +451,7 @@ The [Tech Stack Modernization](https://github.com/neumaennl/vscode-visual-xml-sc
 [^prettier]: Prettier configuration
 
 [^ci]: CI workflow
+
+[^codeql]: CodeQL workflow
 
 [^issue-340]: Tech Stack Modernization

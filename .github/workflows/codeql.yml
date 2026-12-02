@@ -1,0 +1,47 @@
+name: CodeQL
+
+# Default setup of code scanning only scans `main` and pull requests into it; this workflow
+# also scans the editor branch and the pull requests into it.
+permissions:
+  contents: read
+  # For uploading the results to code scanning.
+  security-events: write
+
+on:
+  push:
+    branches: [main, copilot/add-editor-capabilities]
+  # All pull requests, whatever their target branch.
+  pull_request:
+  # Weekly, so that new queries also find problems in code that has not changed.
+  schedule:
+    - cron: "17 4 * * 1"
+
+# As in ci.yml: a new push to a pull request cancels the run for the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # `actions` checks the workflows. Neither language needs a build, so CodeQL reads
+        # the sources and the job needs no `npm ci` and no token for GitHub Packages.
+        language: [javascript-typescript, actions]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

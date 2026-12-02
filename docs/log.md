@@ -1,5 +1,9 @@
 # Knowledge Bundle Update Log
 
+## 2026-12-02
+
+- **Update**: [Build and packaging](build-and-packaging.md#ci): the workflow `codeql.yml` scans JavaScript, TypeScript and the workflows with CodeQL on pushes to `main` and the editor branch, on every pull request and weekly; GitHub's default setup is not used, because it would only scan `main` and the pull requests into it.
+
 ## 2026-11-30
 
 - **Update**: fallow 3.51.0 compares the type arguments of calls when it looks for duplicated code ([fallow-rs/fallow#5401](https://github.com/fallow-rs/fallow/issues/5401)), so the type tests of the required fields of the commands are checked again. [Known issues](known-issues.md): removed "Type arguments of calls are not compared for duplicated code"; [Build and packaging](build-and-packaging.md#duplicated-code) no longer names the problem or a range of `code-duplication` ignore comments ([#481](https://github.com/neumaennl/vscode-visual-xml-schema-editor/issues/481)).

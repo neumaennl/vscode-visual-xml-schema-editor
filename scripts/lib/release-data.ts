@@ -32,7 +32,7 @@ const SOURCES = {
     `https://raw.githubusercontent.com/microsoft/vscode/${tag}/${file}`,
   electronReleases: "https://releases.electronjs.org/releases.json",
   nodeSchedule: "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",
-  npmPackage: (name: string): string => `https://registry.npmjs.org/${name.replace("/", "%2f")}`,
+  npmPackage: (name: string): string => `https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`,
   tsconfigBase: (major: number): string =>
     `https://raw.githubusercontent.com/tsconfig/bases/main/bases/node${major}.json`,
 };

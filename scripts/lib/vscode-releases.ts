@@ -57,7 +57,7 @@ const SOURCES = {
   vscodeFile: (tag: string, file: string): string => `https://raw.githubusercontent.com/microsoft/vscode/${tag}/${file}`,
   electronReleases: "https://releases.electronjs.org/releases.json",
   nodeSchedule: "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json",
-  npmPackage: (name: string): string => `https://registry.npmjs.org/${name.replace("/", "%2f")}`,
+  npmPackage: (name: string): string => `https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`,
 };
 
 /**

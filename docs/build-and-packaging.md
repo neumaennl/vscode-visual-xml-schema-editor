@@ -4,8 +4,8 @@ title: Build and packaging
 description: How the extension is built, run, linted, packaged and checked - the build outputs and tsconfig files, the npm scripts, the scripts in TypeScript, running it in VS Code, the VSIX and its check, the generated schema classes, dependencies and the Node version, ESLint, the checks for duplicated and unused code, for the layers and for repeated anonymous types, the formatting with Prettier, CI, and planned changes.
 tags: [build, packaging, vsix, vite, typescript, eslint, fallow, prettier, ci, codeql, dependencies]
 status: stable
-generated: { by: human:neumaennl, at: 2026-12-02T10:06:35Z }
-verified: { by: human:neumaennl, at: 2026-12-02T10:17:10Z }
+generated: { by: human:neumaennl, at: 2026-12-02T11:56:55Z }
+verified: { by: human:neumaennl, at: 2026-12-02T12:00:58Z }
 sources:
   - id: manifest
     resource: ../package.json
@@ -398,7 +398,7 @@ The workflow `ci.yml` runs on pushes to `main` and on every pull request, whatev
 6. The [tests in the extension host](testing.md#tests-in-the-extension-host) on the build from step 4: `npm run stage:extension-host` compiles only the tests and assembles `.vscode-test/`, and `xvfb-run -a npx vscode-test --reporter json` runs them with a virtual display, because the runner has none; `npm run test:extension-host` is not used, because its `pretest` would compile the extension again. The JSON report replaces Mocha's default reporter, so the test names are missing from the log. The downloaded VS Code is cached under its version, so CI downloads it only when the version changes or the cache expired.
 7. The job summary gets the test reports of Vitest and of the extension host, and the coverage report, which on pull requests from this repository is also kept up to date in a comment. A report is missing if its input file is, for example when an earlier step failed; the coverage report is also missing when a Vitest test fails, because Vitest then writes no coverage files.
 
-The workflow `codeql.yml` scans the code with CodeQL on pushes to `main` and to the editor branch `copilot/add-editor-capabilities`, on every pull request and once a week, so that new queries also check code that has not changed. It analyzes JavaScript and TypeScript, and the workflows themselves (`actions`); neither needs a build, so the workflow installs no dependencies. The results appear under code scanning in the Security tab of the repository. GitHub's default setup of code scanning is not used, because it only scans `main` and the pull requests into it, while the work happens on the editor branch.[^codeql]
+The workflow `codeql.yml` scans the code with CodeQL on pushes to `main` and to the editor branch `copilot/add-editor-capabilities`, on every pull request and once a week, so that new queries also check code that has not changed. It analyzes JavaScript and TypeScript, and the workflows themselves (`actions`); neither needs a build, so the workflow installs no dependencies. It runs the query suite `security-extended`, which adds security queries of lower precision or severity to the default ones; the quality queries are left out, because ESLint and fallow check the code quality (see [Lint](#lint)). The results appear under code scanning in the Security tab of the repository. GitHub's default setup of code scanning is not used, because it only scans `main` and the pull requests into it, while the work happens on the editor branch.[^codeql]
 
 # Planned changes
 

@@ -3,6 +3,7 @@
 ## 2026-12-02
 
 - **Update**: [Build and packaging](build-and-packaging.md#ci): the workflow `codeql.yml` scans JavaScript, TypeScript and the workflows with CodeQL on pushes to `main` and the editor branch, on every pull request and weekly; GitHub's default setup is not used, because it would only scan `main` and the pull requests into it.
+- **Update**: [Build and packaging](build-and-packaging.md#ci): CodeQL runs the query suite `security-extended` instead of the default one; the quality queries are left out, because ESLint and fallow check the code quality.
 
 ## 2026-11-30
 

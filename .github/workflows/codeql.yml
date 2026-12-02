@@ -40,6 +40,9 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          # Adds security queries of lower precision or severity to the default ones. Quality
+          # queries are left out, because ESLint and fallow check the code quality.
+          queries: security-extended
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4

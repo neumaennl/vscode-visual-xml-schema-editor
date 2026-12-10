@@ -117,7 +117,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-jsdoc": "^65.7.3",
     "eslint-plugin-tsdoc": "^0.5.4",
-    "fallow": "^3.51.0",
+    "fallow": "^3.54.0",
     "globals": "^17.15.0",
     "jsdom": "^31.0.1",
     "prettier": "3.10.2",

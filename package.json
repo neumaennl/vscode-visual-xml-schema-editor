@@ -115,7 +115,7 @@
     "@vscode/vsce": "^4.1.1",
     "concurrently": "^10.0.7",
     "eslint": "^10.16.0",
-    "eslint-plugin-jsdoc": "^65.6.2",
+    "eslint-plugin-jsdoc": "^65.7.3",
     "eslint-plugin-tsdoc": "^0.5.4",
     "fallow": "^3.51.0",
     "globals": "^17.15.0",
